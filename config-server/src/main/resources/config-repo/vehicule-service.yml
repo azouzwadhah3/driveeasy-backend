@@ -1,0 +1,10 @@
+server:
+  port: 8081
+
+driveeasy:
+  datasource:
+    mode: RAM
+    seed-enabled: true
+  vehicule:
+    prix-min: 1.0
+    annee-min: 1990

@@ -1,0 +1,11 @@
+server:
+  port: 8082
+
+driveeasy:
+  datasource:
+    mode: RAM
+    seed-enabled: true
+  client:
+    age-minimum: 21
+    seuil-fidele: 5
+    seuil-vip: 15

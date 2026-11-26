@@ -1,0 +1,23 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/config-repo
+        # Pour utiliser un dépôt GitHub distant, activer le profil "git" et configurer l'URI ci-dessous :
+        # git:
+        #   uri: https://github.com/<username>/driveeasy-config-repo.git
+        #   default-label: main
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

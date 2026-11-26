@@ -1,0 +1,7 @@
+logging:
+  level:
+    com.driveeasy: DEBUG
+
+driveeasy:
+  datasource:
+    seed-enabled: true
