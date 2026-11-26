@@ -32,20 +32,20 @@ public class ClientRepository {
         if (!seedEnabled) {
             return;
         }
-        save(new Client(null, "11223344", "Ben Ali", "Yassine", LocalDate.of(1995, 5, 14),
-                "yassine.benali@email.com", "+216 55 123 456", "12 Avenue Habib Bourguiba, Tunis",
+        save(new Client(null, "11223344", "Alikhoud", "Mouhammed", LocalDate.of(1995, 5, 14),
+                "mouhammed.alikhoud@email.com", "+216 55 123 456", "12 Avenue Habib Bourguiba, Tunis",
                 "PERMIS-TN-9012", LocalDate.of(2028, 10, 15), CategorieClient.STANDARD, LocalDate.of(2025, 1, 10)));
-        save(new Client(null, "22334455", "Trabelsi", "Amira", LocalDate.of(1991, 9, 22),
-                "amira.trabelsi@email.com", "+216 98 654 321", "45 Rue de la Liberté, Ariana",
+        save(new Client(null, "22334455", "Chaabenn", "Mouhammed Nathir", LocalDate.of(1991, 9, 22),
+                "mouhammed.nathirchaabenn@email.com", "+216 98 654 321", "45 Rue de la Liberté, Ariana",
                 "PERMIS-TN-4421", LocalDate.of(2029, 3, 20), CategorieClient.FIDELE, LocalDate.of(2024, 3, 5)));
-        save(new Client(null, "33445566", "Gharbi", "Mehdi", LocalDate.of(1987, 2, 8),
-                "mehdi.gharbi@email.com", "+216 22 778 899", "8 Impasse des Jasmins, La Marsa",
+        save(new Client(null, "33445566", "Taycir", "Mouhammed", LocalDate.of(1987, 2, 8),
+                "mouhammed.taycir@email.com", "+216 22 778 899", "8 Impasse des Jasmins, La Marsa",
                 "PERMIS-TN-7788", LocalDate.of(2030, 12, 31), CategorieClient.VIP, LocalDate.of(2023, 6, 18)));
-        save(new Client(null, "44556677", "Mansouri", "Sarra", LocalDate.of(1998, 11, 30),
-                "sarra.mansouri@email.com", "+216 50 332 110", "19 Rue Ibn Khaldoun, Sousse",
+        save(new Client(null, "44556677", "Ben Romthan", "Karim", LocalDate.of(1998, 11, 30),
+                "karim.ben.romthan@email.com", "+216 50 332 110", "19 Rue Ibn Khaldoun, Sousse",
                 "PERMIS-TN-3310", LocalDate.of(2024, 6, 1), CategorieClient.STANDARD, LocalDate.of(2025, 2, 1)));
-        save(new Client(null, "55667788", "Khelifi", "Aziz", LocalDate.of(2007, 4, 12),
-                "aziz.khelifi@email.com", "+216 53 445 667", "3 Rue de Carthage, Bizerte",
+        save(new Client(null, "55667788", "Manaa", "Nacim", LocalDate.of(2007, 4, 12),
+                "nacim.manaa@email.com", "+216 53 445 667", "3 Rue de Carthage, Bizerte",
                 "PERMIS-TN-1199", LocalDate.of(2029, 8, 10), CategorieClient.STANDARD, LocalDate.of(2026, 1, 15)));
     }
 
