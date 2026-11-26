@@ -1,9 +1,5 @@
 package com.driveeasy.client.controller;
 
-import com.driveeasy.client.dto.CategorieUpdateRequest;
-import com.driveeasy.client.dto.ClientRequest;
-import com.driveeasy.client.dto.ClientResponse;
-import com.driveeasy.client.dto.EligibiliteResponse;
 import com.driveeasy.client.exception.BadRequestException;
 import com.driveeasy.client.exception.ConflictException;
 import com.driveeasy.client.exception.ResourceNotFoundException;
@@ -19,6 +15,7 @@ import org.springframework.web.client.RestClient;
 
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -47,7 +44,7 @@ public class ClientController {
     }
 
     @GetMapping
-    public List<ClientResponse> getAll(
+    public List<Client> getAll(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String nom,
             @RequestParam(required = false) String cin,
@@ -64,61 +61,59 @@ public class ClientController {
                 .filter(c -> nom == null || nom.isBlank() || c.getNom().toLowerCase().contains(nom.trim().toLowerCase()))
                 .filter(c -> cin == null || cin.isBlank() || c.getCin().equalsIgnoreCase(cin.trim()))
                 .filter(c -> email == null || email.isBlank() || c.getEmail().equalsIgnoreCase(email.trim()))
-                .map(ClientResponse::fromEntity)
                 .toList();
     }
 
     @GetMapping("/{id}")
-    public ClientResponse getById(@PathVariable Long id) {
-        Client client = repository.findById(id)
+    public Client getById(@PathVariable Long id) {
+        return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Client introuvable avec l'id " + id));
-        return ClientResponse.fromEntity(client);
     }
 
     @PostMapping
-    public ResponseEntity<ClientResponse> create(@Valid @RequestBody ClientRequest request) {
+    public ResponseEntity<Client> create(@Valid @RequestBody Client request) {
         validateUniqueConstraints(request, null);
 
         Client client = new Client(
                 null,
-                request.cin().trim(),
-                request.nom().trim(),
-                request.prenom().trim(),
-                request.dateNaissance(),
-                request.email().trim().toLowerCase(),
-                request.telephone().trim(),
-                request.adresse().trim(),
-                request.numeroPermis().trim().toUpperCase(),
-                request.dateExpirationPermis(),
-                request.categorieClient() != null ? request.categorieClient() : CategorieClient.STANDARD,
+                request.getCin().trim(),
+                request.getNom().trim(),
+                request.getPrenom().trim(),
+                request.getDateNaissance(),
+                request.getEmail().trim().toLowerCase(),
+                request.getTelephone().trim(),
+                request.getAdresse().trim(),
+                request.getNumeroPermis().trim().toUpperCase(),
+                request.getDateExpirationPermis(),
+                request.getCategorieClient() != null ? request.getCategorieClient() : CategorieClient.STANDARD,
                 LocalDate.now()
         );
 
         Client saved = repository.save(client);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ClientResponse.fromEntity(saved));
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     @PutMapping("/{id}")
-    public ClientResponse update(@PathVariable Long id, @Valid @RequestBody ClientRequest request) {
+    public Client update(@PathVariable Long id, @Valid @RequestBody Client request) {
         Client existing = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Client introuvable avec l'id " + id));
 
         validateUniqueConstraints(request, id);
 
-        existing.setCin(request.cin().trim());
-        existing.setNom(request.nom().trim());
-        existing.setPrenom(request.prenom().trim());
-        existing.setDateNaissance(request.dateNaissance());
-        existing.setEmail(request.email().trim().toLowerCase());
-        existing.setTelephone(request.telephone().trim());
-        existing.setAdresse(request.adresse().trim());
-        existing.setNumeroPermis(request.numeroPermis().trim().toUpperCase());
-        existing.setDateExpirationPermis(request.dateExpirationPermis());
-        if (request.categorieClient() != null) {
-            existing.setCategorieClient(request.categorieClient());
+        existing.setCin(request.getCin().trim());
+        existing.setNom(request.getNom().trim());
+        existing.setPrenom(request.getPrenom().trim());
+        existing.setDateNaissance(request.getDateNaissance());
+        existing.setEmail(request.getEmail().trim().toLowerCase());
+        existing.setTelephone(request.getTelephone().trim());
+        existing.setAdresse(request.getAdresse().trim());
+        existing.setNumeroPermis(request.getNumeroPermis().trim().toUpperCase());
+        existing.setDateExpirationPermis(request.getDateExpirationPermis());
+        if (request.getCategorieClient() != null) {
+            existing.setCategorieClient(request.getCategorieClient());
         }
 
-        return ClientResponse.fromEntity(repository.save(existing));
+        return repository.save(existing);
     }
 
     @DeleteMapping("/{id}")
@@ -134,7 +129,7 @@ public class ClientController {
     }
 
     @GetMapping("/{id}/eligibilite")
-    public EligibiliteResponse checkEligibilite(@PathVariable Long id) {
+    public Map<String, Object> checkEligibilite(@PathVariable Long id) {
         Client client = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Client introuvable avec l'id " + id));
 
@@ -153,25 +148,29 @@ public class ClientController {
             raison = "Permis de conduire expiré depuis le " + client.getDateExpirationPermis();
         }
 
-        return new EligibiliteResponse(
-                client.getId(),
-                eligible,
-                age,
-                permisValide,
-                client.getCategorieClient(),
-                raison
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("clientId", client.getId());
+        result.put("eligible", eligible);
+        result.put("age", age);
+        result.put("permisValide", permisValide);
+        result.put("categorieClient", client.getCategorieClient());
+        result.put("raison", raison);
+        return result;
     }
 
     @PatchMapping("/{id}/categorie")
-    public ClientResponse updateCategorie(@PathVariable Long id, @RequestBody CategorieUpdateRequest request) {
+    public Client updateCategorie(@PathVariable Long id, @RequestBody Map<String, Object> request) {
         Client client = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Client introuvable avec l'id " + id));
 
-        if (request.categorieClient() != null) {
-            client.setCategorieClient(request.categorieClient());
-        } else if (request.nbLocationsTerminees() != null) {
-            int count = request.nbLocationsTerminees();
+        if (request.get("categorieClient") != null) {
+            try {
+                client.setCategorieClient(CategorieClient.valueOf(String.valueOf(request.get("categorieClient"))));
+            } catch (IllegalArgumentException ex) {
+                throw new BadRequestException("Catégorie invalide : " + request.get("categorieClient"));
+            }
+        } else if (request.get("nbLocationsTerminees") != null) {
+            int count = ((Number) request.get("nbLocationsTerminees")).intValue();
             if (count >= seuilVip) {
                 client.setCategorieClient(CategorieClient.VIP);
             } else if (count >= seuilFidele) {
@@ -183,26 +182,26 @@ public class ClientController {
             throw new BadRequestException("Fournir categorieClient ou nbLocationsTerminees");
         }
 
-        return ClientResponse.fromEntity(repository.save(client));
+        return repository.save(client);
     }
 
-    private void validateUniqueConstraints(ClientRequest request, Long currentId) {
-        repository.findByCin(request.cin().trim())
+    private void validateUniqueConstraints(Client request, Long currentId) {
+        repository.findByCin(request.getCin().trim())
                 .ifPresent(found -> {
                     if (currentId == null || !found.getId().equals(currentId)) {
-                        throw new ConflictException("Un client avec le CIN " + request.cin() + " existe déjà");
+                        throw new ConflictException("Un client avec le CIN " + request.getCin() + " existe déjà");
                     }
                 });
-        repository.findByEmail(request.email().trim())
+        repository.findByEmail(request.getEmail().trim())
                 .ifPresent(found -> {
                     if (currentId == null || !found.getId().equals(currentId)) {
-                        throw new ConflictException("Un client avec l'email " + request.email() + " existe déjà");
+                        throw new ConflictException("Un client avec l'email " + request.getEmail() + " existe déjà");
                     }
                 });
-        repository.findByNumeroPermis(request.numeroPermis().trim())
+        repository.findByNumeroPermis(request.getNumeroPermis().trim())
                 .ifPresent(found -> {
                     if (currentId == null || !found.getId().equals(currentId)) {
-                        throw new ConflictException("Un client avec le numéro de permis " + request.numeroPermis() + " existe déjà");
+                        throw new ConflictException("Un client avec le numéro de permis " + request.getNumeroPermis() + " existe déjà");
                     }
                 });
     }

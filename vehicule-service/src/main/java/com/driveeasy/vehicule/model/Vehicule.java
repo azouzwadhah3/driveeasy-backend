@@ -1,5 +1,10 @@
 package com.driveeasy.vehicule.model;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 
 /**
@@ -8,17 +13,41 @@ import java.math.BigDecimal;
 public class Vehicule {
 
     private Long id;
+
+    @NotBlank(message = "L'immatriculation est obligatoire")
     private String immatriculation;
+
+    @NotBlank(message = "La marque est obligatoire")
     private String marque;
+
+    @NotBlank(message = "Le modèle est obligatoire")
     private String modele;
+
+    @NotNull(message = "La catégorie est obligatoire")
     private CategorieVehicule categorie;
+
+    @Min(value = 1990, message = "L'année doit être supérieure ou égale à 1990")
     private int annee;
+
+    @NotBlank(message = "La couleur est obligatoire")
     private String couleur;
+
+    @NotNull(message = "Le type de carburant est obligatoire")
     private Carburant carburant;
+
+    @NotNull(message = "Le type de boîte est obligatoire")
     private Boite boite;
+
+    @Min(value = 2, message = "Le nombre de places doit être au moins 2")
     private int nbPlaces;
+
+    @Min(value = 0, message = "Le kilométrage ne peut pas être négatif")
     private int kilometrage;
+
+    @NotNull(message = "Le prix journalier est obligatoire")
+    @DecimalMin(value = "0.01", message = "Le prix journalier doit être strictement positif")
     private BigDecimal prixJournalier;
+
     private StatutVehicule statut;
     private String imageUrl;
 

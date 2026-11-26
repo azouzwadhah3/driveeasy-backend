@@ -1,8 +1,5 @@
 package com.driveeasy.vehicule.controller;
 
-import com.driveeasy.vehicule.dto.StatutUpdateRequest;
-import com.driveeasy.vehicule.dto.VehiculeRequest;
-import com.driveeasy.vehicule.dto.VehiculeResponse;
 import com.driveeasy.vehicule.exception.BadRequestException;
 import com.driveeasy.vehicule.exception.ConflictException;
 import com.driveeasy.vehicule.exception.ResourceNotFoundException;
@@ -21,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Contrôleur REST exposant les opérations CRUD et métier sur les véhicules.
@@ -36,7 +34,7 @@ public class VehiculeController {
     }
 
     @GetMapping
-    public List<VehiculeResponse> getAll(
+    public List<Vehicule> getAll(
             @RequestParam(required = false) CategorieVehicule categorie,
             @RequestParam(required = false) Carburant carburant,
             @RequestParam(required = false) StatutVehicule statut,
@@ -46,12 +44,11 @@ public class VehiculeController {
                 .filter(v -> carburant == null || v.getCarburant() == carburant)
                 .filter(v -> statut == null || v.getStatut() == statut)
                 .filter(v -> prixMax == null || v.getPrixJournalier().compareTo(prixMax) <= 0)
-                .map(VehiculeResponse::fromEntity)
                 .toList();
     }
 
     @GetMapping("/disponibles")
-    public List<VehiculeResponse> getDisponibles(
+    public List<Vehicule> getDisponibles(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin) {
         if (dateDebut != null && dateFin != null && dateFin.isBefore(dateDebut)) {
@@ -59,66 +56,64 @@ public class VehiculeController {
         }
         return repository.findAll().stream()
                 .filter(v -> v.getStatut() == StatutVehicule.DISPONIBLE)
-                .map(VehiculeResponse::fromEntity)
                 .toList();
     }
 
     @GetMapping("/{id}")
-    public VehiculeResponse getById(@PathVariable Long id) {
-        Vehicule vehicule = repository.findById(id)
+    public Vehicule getById(@PathVariable Long id) {
+        return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Véhicule introuvable avec l'id " + id));
-        return VehiculeResponse.fromEntity(vehicule);
     }
 
     @PostMapping
-    public ResponseEntity<VehiculeResponse> create(@Valid @RequestBody VehiculeRequest request) {
+    public ResponseEntity<Vehicule> create(@Valid @RequestBody Vehicule request) {
         validateBusinessRules(request, null);
 
         Vehicule vehicule = new Vehicule(
                 null,
-                request.immatriculation().trim().toUpperCase(),
-                request.marque().trim(),
-                request.modele().trim(),
-                request.categorie(),
-                request.annee(),
-                request.couleur().trim(),
-                request.carburant(),
-                request.boite(),
-                request.nbPlaces(),
-                request.kilometrage(),
-                request.prixJournalier(),
-                request.statut() != null ? request.statut() : StatutVehicule.DISPONIBLE,
-                request.imageUrl()
+                request.getImmatriculation().trim().toUpperCase(),
+                request.getMarque().trim(),
+                request.getModele().trim(),
+                request.getCategorie(),
+                request.getAnnee(),
+                request.getCouleur().trim(),
+                request.getCarburant(),
+                request.getBoite(),
+                request.getNbPlaces(),
+                request.getKilometrage(),
+                request.getPrixJournalier(),
+                request.getStatut() != null ? request.getStatut() : StatutVehicule.DISPONIBLE,
+                request.getImageUrl()
         );
 
         Vehicule saved = repository.save(vehicule);
-        return ResponseEntity.status(HttpStatus.CREATED).body(VehiculeResponse.fromEntity(saved));
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     @PutMapping("/{id}")
-    public VehiculeResponse update(@PathVariable Long id, @Valid @RequestBody VehiculeRequest request) {
+    public Vehicule update(@PathVariable Long id, @Valid @RequestBody Vehicule request) {
         Vehicule existing = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Véhicule introuvable avec l'id " + id));
 
         validateBusinessRules(request, id);
 
-        existing.setImmatriculation(request.immatriculation().trim().toUpperCase());
-        existing.setMarque(request.marque().trim());
-        existing.setModele(request.modele().trim());
-        existing.setCategorie(request.categorie());
-        existing.setAnnee(request.annee());
-        existing.setCouleur(request.couleur().trim());
-        existing.setCarburant(request.carburant());
-        existing.setBoite(request.boite());
-        existing.setNbPlaces(request.nbPlaces());
-        existing.setKilometrage(request.kilometrage());
-        existing.setPrixJournalier(request.prixJournalier());
-        if (request.statut() != null) {
-            existing.setStatut(request.statut());
+        existing.setImmatriculation(request.getImmatriculation().trim().toUpperCase());
+        existing.setMarque(request.getMarque().trim());
+        existing.setModele(request.getModele().trim());
+        existing.setCategorie(request.getCategorie());
+        existing.setAnnee(request.getAnnee());
+        existing.setCouleur(request.getCouleur().trim());
+        existing.setCarburant(request.getCarburant());
+        existing.setBoite(request.getBoite());
+        existing.setNbPlaces(request.getNbPlaces());
+        existing.setKilometrage(request.getKilometrage());
+        existing.setPrixJournalier(request.getPrixJournalier());
+        if (request.getStatut() != null) {
+            existing.setStatut(request.getStatut());
         }
-        existing.setImageUrl(request.imageUrl());
+        existing.setImageUrl(request.getImageUrl());
 
-        return VehiculeResponse.fromEntity(repository.save(existing));
+        return repository.save(existing);
     }
 
     @DeleteMapping("/{id}")
@@ -134,29 +129,39 @@ public class VehiculeController {
     }
 
     @PatchMapping("/{id}/statut")
-    public VehiculeResponse updateStatut(@PathVariable Long id, @Valid @RequestBody StatutUpdateRequest request) {
+    public Vehicule updateStatut(@PathVariable Long id, @RequestBody Map<String, Object> request) {
         Vehicule existing = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Véhicule introuvable avec l'id " + id));
 
-        existing.setStatut(request.statut());
-        if (request.kilometrage() != null) {
-            if (request.kilometrage() < existing.getKilometrage()) {
+        Object statutObj = request.get("statut");
+        if (statutObj == null) {
+            throw new BadRequestException("Le statut est obligatoire");
+        }
+        try {
+            existing.setStatut(StatutVehicule.valueOf(String.valueOf(statutObj)));
+        } catch (IllegalArgumentException ex) {
+            throw new BadRequestException("Statut invalide : " + statutObj);
+        }
+
+        if (request.get("kilometrage") != null) {
+            int nouveauKm = ((Number) request.get("kilometrage")).intValue();
+            if (nouveauKm < existing.getKilometrage()) {
                 throw new BadRequestException("Le nouveau kilométrage ne peut pas être inférieur au kilométrage actuel");
             }
-            existing.setKilometrage(request.kilometrage());
+            existing.setKilometrage(nouveauKm);
         }
-        return VehiculeResponse.fromEntity(repository.save(existing));
+        return repository.save(existing);
     }
 
-    private void validateBusinessRules(VehiculeRequest request, Long currentId) {
+    private void validateBusinessRules(Vehicule request, Long currentId) {
         int currentYear = Year.now().getValue();
-        if (request.annee() > currentYear) {
-            throw new BadRequestException("L'année du véhicule (" + request.annee() + ") ne peut pas dépasser l'année courante (" + currentYear + ")");
+        if (request.getAnnee() > currentYear) {
+            throw new BadRequestException("L'année du véhicule (" + request.getAnnee() + ") ne peut pas dépasser l'année courante (" + currentYear + ")");
         }
-        repository.findByImmatriculation(request.immatriculation().trim())
+        repository.findByImmatriculation(request.getImmatriculation().trim())
                 .ifPresent(found -> {
                     if (currentId == null || !found.getId().equals(currentId)) {
-                        throw new ConflictException("Un véhicule avec l'immatriculation " + request.immatriculation() + " existe déjà");
+                        throw new ConflictException("Un véhicule avec l'immatriculation " + request.getImmatriculation() + " existe déjà");
                     }
                 });
     }

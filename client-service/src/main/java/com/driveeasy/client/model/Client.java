@@ -1,5 +1,10 @@
 package com.driveeasy.client.model;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
+
 import java.time.LocalDate;
 
 /**
@@ -8,15 +13,36 @@ import java.time.LocalDate;
 public class Client {
 
     private Long id;
+
+    @NotBlank(message = "Le CIN est obligatoire")
     private String cin;
+
+    @NotBlank(message = "Le nom est obligatoire")
     private String nom;
+
+    @NotBlank(message = "Le prénom est obligatoire")
     private String prenom;
+
+    @NotNull(message = "La date de naissance est obligatoire")
+    @Past(message = "La date de naissance doit être dans le passé")
     private LocalDate dateNaissance;
+
+    @NotBlank(message = "L'email est obligatoire")
+    @Email(message = "Format d'email invalide")
     private String email;
+
+    @NotBlank(message = "Le téléphone est obligatoire")
     private String telephone;
+
+    @NotBlank(message = "L'adresse est obligatoire")
     private String adresse;
+
+    @NotBlank(message = "Le numéro de permis est obligatoire")
     private String numeroPermis;
+
+    @NotNull(message = "La date d'expiration du permis est obligatoire")
     private LocalDate dateExpirationPermis;
+
     private CategorieClient categorieClient;
     private LocalDate dateInscription;
 

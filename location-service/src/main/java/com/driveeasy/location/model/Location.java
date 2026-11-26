@@ -1,5 +1,7 @@
 package com.driveeasy.location.model;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,10 +12,19 @@ import java.time.LocalDateTime;
 public class Location {
 
     private Long id;
+
+    @NotNull(message = "L'identifiant client est obligatoire")
     private Long clientId;
+
+    @NotNull(message = "L'identifiant véhicule est obligatoire")
     private Long vehiculeId;
+
+    @NotNull(message = "La date de début est obligatoire")
     private LocalDate dateDebut;
+
+    @NotNull(message = "La date de fin prévue est obligatoire")
     private LocalDate dateFinPrevue;
+
     private LocalDate dateRetourEffectif;
     private int kmDepart;
     private Integer kmRetour;

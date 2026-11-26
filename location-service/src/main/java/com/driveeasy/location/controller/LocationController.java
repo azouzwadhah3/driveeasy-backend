@@ -1,10 +1,5 @@
 package com.driveeasy.location.controller;
 
-import com.driveeasy.location.dto.LocationDetailResponse;
-import com.driveeasy.location.dto.LocationRequest;
-import com.driveeasy.location.dto.LocationResponse;
-import com.driveeasy.location.dto.RetourRequest;
-import com.driveeasy.location.dto.SimulationResponse;
 import com.driveeasy.location.exception.BadRequestException;
 import com.driveeasy.location.exception.ConflictException;
 import com.driveeasy.location.exception.ResourceNotFoundException;
@@ -77,13 +72,12 @@ public class LocationController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin) {
 
-        List<LocationResponse> filtered = repository.findAll().stream()
+        List<Location> filtered = repository.findAll().stream()
                 .filter(l -> statut == null || l.getStatut() == statut)
                 .filter(l -> clientId == null || l.getClientId().equals(clientId))
                 .filter(l -> vehiculeId == null || l.getVehiculeId().equals(vehiculeId))
                 .filter(l -> dateDebut == null || !l.getDateFinPrevue().isBefore(dateDebut))
                 .filter(l -> dateFin == null || !l.getDateDebut().isAfter(dateFin))
-                .map(LocationResponse::fromEntity)
                 .toList();
 
         int totalElements = filtered.size();
@@ -101,52 +95,62 @@ public class LocationController {
     }
 
     @GetMapping("/{id}")
-    public LocationDetailResponse getById(@PathVariable Long id) {
+    public Map<String, Object> getById(@PathVariable Long id) {
         Location l = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location introuvable avec l'id " + id));
 
         Map<String, Object> client = fetchClientSafe(l.getClientId());
         Map<String, Object> vehicule = fetchVehiculeSafe(l.getVehiculeId());
 
-        return new LocationDetailResponse(
-                l.getId(), l.getClientId(), l.getVehiculeId(),
-                l.getDateDebut(), l.getDateFinPrevue(), l.getDateRetourEffectif(),
-                l.getKmDepart(), l.getKmRetour(), l.getPrixJournalierApplique(),
-                l.getMontantTotal(), l.getPenalite(), l.getStatut(), l.getDateCreation(),
-                client, vehicule
-        );
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("id", l.getId());
+        detail.put("clientId", l.getClientId());
+        detail.put("vehiculeId", l.getVehiculeId());
+        detail.put("dateDebut", l.getDateDebut());
+        detail.put("dateFinPrevue", l.getDateFinPrevue());
+        detail.put("dateRetourEffectif", l.getDateRetourEffectif());
+        detail.put("kmDepart", l.getKmDepart());
+        detail.put("kmRetour", l.getKmRetour());
+        detail.put("prixJournalierApplique", l.getPrixJournalierApplique());
+        detail.put("montantTotal", l.getMontantTotal());
+        detail.put("penalite", l.getPenalite());
+        detail.put("statut", l.getStatut());
+        detail.put("dateCreation", l.getDateCreation());
+        detail.put("client", client);
+        detail.put("vehicule", vehicule);
+        return detail;
     }
 
     @PostMapping("/simulation")
-    public SimulationResponse simulate(@Valid @RequestBody LocationRequest request) {
-        validateDates(request.dateDebut(), request.dateFinPrevue());
-        Map<String, Object> eligibilite = fetchEligibilite(request.clientId());
-        Map<String, Object> vehicule = fetchVehiculeOrThrow(request.vehiculeId());
+    public Map<String, Object> simulate(@Valid @RequestBody Location request) {
+        validateDates(request.getDateDebut(), request.getDateFinPrevue());
+        Map<String, Object> eligibilite = fetchEligibilite(request.getClientId());
+        Map<String, Object> vehicule = fetchVehiculeOrThrow(request.getVehiculeId());
 
         boolean eligible = Boolean.TRUE.equals(eligibilite.get("eligible"));
         String raison = String.valueOf(eligibilite.getOrDefault("raison", ""));
         String categorie = String.valueOf(eligibilite.getOrDefault("categorieClient", "STANDARD"));
         BigDecimal prixJournalier = new BigDecimal(String.valueOf(vehicule.get("prixJournalier")));
 
-        return computePricing(request.dateDebut(), request.dateFinPrevue(), prixJournalier, categorie, eligible, raison);
+        return computePricing(request.getDateDebut(), request.getDateFinPrevue(), prixJournalier, categorie, eligible, raison);
     }
 
     @PostMapping
-    public ResponseEntity<LocationResponse> create(@Valid @RequestBody LocationRequest request) {
-        validateDates(request.dateDebut(), request.dateFinPrevue());
+    public ResponseEntity<Location> create(@Valid @RequestBody Location request) {
+        validateDates(request.getDateDebut(), request.getDateFinPrevue());
 
-        Map<String, Object> eligibilite = fetchEligibilite(request.clientId());
+        Map<String, Object> eligibilite = fetchEligibilite(request.getClientId());
         if (!Boolean.TRUE.equals(eligibilite.get("eligible"))) {
             throw new BadRequestException("Client non éligible : " + eligibilite.get("raison"));
         }
 
-        Map<String, Object> vehicule = fetchVehiculeOrThrow(request.vehiculeId());
+        Map<String, Object> vehicule = fetchVehiculeOrThrow(request.getVehiculeId());
         String statutVehicule = String.valueOf(vehicule.get("statut"));
         if ("MAINTENANCE".equals(statutVehicule) || "LOUE".equals(statutVehicule)) {
             throw new ConflictException("Le véhicule n'est pas disponible (statut actuel : " + statutVehicule + ")");
         }
 
-        if (repository.hasOverlappingActiveLocation(request.vehiculeId(), request.dateDebut(), request.dateFinPrevue(), null)) {
+        if (repository.hasOverlappingActiveLocation(request.getVehiculeId(), request.getDateDebut(), request.getDateFinPrevue(), null)) {
             throw new ConflictException("Le véhicule est déjà réservé ou loué sur cette période");
         }
 
@@ -154,30 +158,30 @@ public class LocationController {
         BigDecimal prixJournalier = new BigDecimal(String.valueOf(vehicule.get("prixJournalier")));
         int kmDepart = ((Number) vehicule.getOrDefault("kilometrage", 0)).intValue();
 
-        SimulationResponse pricing = computePricing(
-                request.dateDebut(), request.dateFinPrevue(), prixJournalier, categorie, true, "OK");
+        Map<String, Object> pricing = computePricing(
+                request.getDateDebut(), request.getDateFinPrevue(), prixJournalier, categorie, true, "OK");
 
         Location location = new Location(
                 null,
-                request.clientId(),
-                request.vehiculeId(),
-                request.dateDebut(),
-                request.dateFinPrevue(),
+                request.getClientId(),
+                request.getVehiculeId(),
+                request.getDateDebut(),
+                request.getDateFinPrevue(),
                 null,
                 kmDepart,
                 null,
                 prixJournalier,
-                pricing.montantTotal(),
+                (BigDecimal) pricing.get("montantTotal"),
                 BigDecimal.ZERO,
                 StatutLocation.RESERVEE,
                 LocalDateTime.now()
         );
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(LocationResponse.fromEntity(repository.save(location)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(repository.save(location));
     }
 
     @PatchMapping("/{id}/depart")
-    public LocationResponse depart(@PathVariable Long id) {
+    public Location depart(@PathVariable Long id) {
         Location location = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location introuvable avec l'id " + id));
 
@@ -196,7 +200,7 @@ public class LocationController {
         try {
             location.setKmDepart(((Number) vehicule.getOrDefault("kilometrage", location.getKmDepart())).intValue());
             location.setStatut(StatutLocation.EN_COURS);
-            return LocationResponse.fromEntity(repository.save(location));
+            return repository.save(location);
         } catch (Exception ex) {
             log.error("Erreur lors du démarrage de la location {}, compensation du statut véhicule", id, ex);
             updateVehiculeStatutSafe(location.getVehiculeId(), "DISPONIBLE", null);
@@ -205,19 +209,29 @@ public class LocationController {
     }
 
     @PatchMapping("/{id}/retour")
-    public LocationResponse retour(@PathVariable Long id, @Valid @RequestBody RetourRequest request) {
+    public Location retour(@PathVariable Long id, @RequestBody Map<String, Object> request) {
         Location location = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location introuvable avec l'id " + id));
 
         if (location.getStatut() != StatutLocation.EN_COURS) {
             throw new ConflictException("Seule une location EN_COURS peut être retournée");
         }
-        if (request.kmRetour() < location.getKmDepart()) {
-            throw new BadRequestException("Le kilométrage de retour (" + request.kmRetour()
+
+        Object kmObj = request.get("kmRetour");
+        if (kmObj == null) {
+            throw new BadRequestException("Le kilométrage de retour est obligatoire");
+        }
+        int kmRetour = ((Number) kmObj).intValue();
+        if (kmRetour < 0) {
+            throw new BadRequestException("Le kilométrage ne peut pas être négatif");
+        }
+        if (kmRetour < location.getKmDepart()) {
+            throw new BadRequestException("Le kilométrage de retour (" + kmRetour
                     + ") ne peut pas être inférieur au kilométrage de départ (" + location.getKmDepart() + ")");
         }
 
-        LocalDate dateRetour = request.dateRetourEffectif() != null ? request.dateRetourEffectif() : LocalDate.now();
+        Object dateRetourObj = request.get("dateRetourEffectif");
+        LocalDate dateRetour = dateRetourObj != null ? LocalDate.parse(String.valueOf(dateRetourObj)) : LocalDate.now();
         long joursRetard = Math.max(0, ChronoUnit.DAYS.between(location.getDateFinPrevue(), dateRetour));
         BigDecimal penalite = location.getPrixJournalierApplique()
                 .multiply(penaliteMultiplicateur)
@@ -225,10 +239,10 @@ public class LocationController {
                 .setScale(2, RoundingMode.HALF_UP);
 
         // Libération du véhicule avec mise à jour du kilométrage
-        updateVehiculeStatut(location.getVehiculeId(), "DISPONIBLE", request.kmRetour());
+        updateVehiculeStatut(location.getVehiculeId(), "DISPONIBLE", kmRetour);
         try {
             location.setDateRetourEffectif(dateRetour);
-            location.setKmRetour(request.kmRetour());
+            location.setKmRetour(kmRetour);
             location.setPenalite(penalite);
             location.setMontantTotal(location.getMontantTotal().add(penalite).setScale(2, RoundingMode.HALF_UP));
             location.setStatut(StatutLocation.TERMINEE);
@@ -240,7 +254,7 @@ public class LocationController {
                     .count();
             updateClientCategorieSafe(location.getClientId(), (int) nbTerminees);
 
-            return LocationResponse.fromEntity(saved);
+            return saved;
         } catch (Exception ex) {
             log.error("Erreur lors du retour de la location {}, compensation du statut véhicule", id, ex);
             updateVehiculeStatutSafe(location.getVehiculeId(), "LOUE", null);
@@ -249,7 +263,7 @@ public class LocationController {
     }
 
     @PatchMapping("/{id}/annulation")
-    public LocationResponse annulation(@PathVariable Long id) {
+    public Location annulation(@PathVariable Long id) {
         Location location = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Location introuvable avec l'id " + id));
 
@@ -258,7 +272,7 @@ public class LocationController {
         }
 
         location.setStatut(StatutLocation.ANNULEE);
-        return LocationResponse.fromEntity(repository.save(location));
+        return repository.save(location);
     }
 
     @GetMapping("/statistiques")
@@ -329,8 +343,8 @@ public class LocationController {
         }
     }
 
-    private SimulationResponse computePricing(LocalDate debut, LocalDate fin, BigDecimal prixJournalier,
-                                              String categorie, boolean eligible, String message) {
+    private Map<String, Object> computePricing(LocalDate debut, LocalDate fin, BigDecimal prixJournalier,
+                                               String categorie, boolean eligible, String message) {
         long nbJours = Math.max(1, ChronoUnit.DAYS.between(debut, fin));
         BigDecimal coeff = switch (categorie) {
             case "FIDELE" -> coeffFidele;
@@ -350,18 +364,18 @@ public class LocationController {
         BigDecimal montantRemise = montantBrut.multiply(remise).setScale(2, RoundingMode.HALF_UP);
         BigDecimal montantTotal = montantBrut.subtract(montantRemise).setScale(2, RoundingMode.HALF_UP);
 
-        return new SimulationResponse(
-                nbJours,
-                prixJournalier,
-                categorie,
-                coeff,
-                remise.multiply(BigDecimal.valueOf(100)),
-                montantBrut,
-                montantRemise,
-                montantTotal,
-                eligible,
-                message
-        );
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("nbJours", nbJours);
+        result.put("prixJournalier", prixJournalier);
+        result.put("categorieClient", categorie);
+        result.put("coefficientCategorie", coeff);
+        result.put("remisePourcent", remise.multiply(BigDecimal.valueOf(100)));
+        result.put("montantBrut", montantBrut);
+        result.put("montantRemise", montantRemise);
+        result.put("montantTotal", montantTotal);
+        result.put("eligible", eligible);
+        result.put("message", message);
+        return result;
     }
 
     @SuppressWarnings("unchecked")
